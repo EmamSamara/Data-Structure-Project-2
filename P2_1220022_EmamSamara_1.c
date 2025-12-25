@@ -254,7 +254,7 @@ static int hasCourse(const CourseRecord* head, const char* courseCode) {
 }
 
 static int nodeHeight(AVLNode* node) {
-    return node ? node->height : 0;
+    return node ? node->height : -1;
 }
 
 static int maxInt(int a, int b) {
@@ -273,7 +273,7 @@ static AVLNode* createNode(const char* name, const char* id, const char* major, 
     node->data.courses = NULL;
     appendCourseRecord(&node->data.courses, course);
     node->left = node->right = NULL;
-    node->height = 1;
+    node->height = 0;
     return node;
 }
 
@@ -308,6 +308,15 @@ static AVLNode* leftRotate(AVLNode* x) {
     return y;
 }
 
+static AVLNode* doubleRotateWithLeft(AVLNode* node) {
+    node->left = leftRotate(node->left);
+    return rightRotate(node);
+}
+
+static AVLNode* doubleRotateWithRight(AVLNode* node) {
+    node->right = rightRotate(node->right);
+    return leftRotate(node);
+}
 static int getBalance(AVLNode* node) {
     if (!node) return 0;
     return nodeHeight(node->left) - nodeHeight(node->right);
@@ -322,8 +331,16 @@ static AVLNode* insertRegistration(AVLNode* node, const char* name, const char* 
     int cmp = strcmp(id, node->data.studentID);
     if (cmp < 0) {
         node->left = insertRegistration(node->left, name, id, major, course, newStudent, newCourse);
+        if (nodeHeight(node->left) - nodeHeight(node->right) == 2) {
+            if (strcmp(id, node->left->data.studentID) < 0) node = rightRotate(node);
+            else node = doubleRotateWithLeft(node);
+        }
     } else if (cmp > 0) {
         node->right = insertRegistration(node->right, name, id, major, course, newStudent, newCourse);
+        if (nodeHeight(node->right) - nodeHeight(node->left) == 2) {
+            if (strcmp(id, node->right->data.studentID) > 0) node = leftRotate(node);
+            else node = doubleRotateWithRight(node);
+        }
     } else {
         if (newStudent) *newStudent = 0;
         strncpy(node->data.name, name, MAX_NAME_LEN - 1);
@@ -335,20 +352,8 @@ static AVLNode* insertRegistration(AVLNode* node, const char* name, const char* 
         if (!added) return node;
     }
     node->height = 1 + maxInt(nodeHeight(node->left), nodeHeight(node->right));
-    int balance = getBalance(node);
-    if (balance > 1 && strcmp(id, node->left->data.studentID) < 0) return rightRotate(node);
-    if (balance < -1 && strcmp(id, node->right->data.studentID) > 0) return leftRotate(node);
-    if (balance > 1 && strcmp(id, node->left->data.studentID) > 0) {
-        node->left = leftRotate(node->left);
-        return rightRotate(node);
-    }
-    if (balance < -1 && strcmp(id, node->right->data.studentID) < 0) {
-        node->right = rightRotate(node->right);
-        return leftRotate(node);
-    }
     return node;
 }
-
 static AVLNode* minValueNode(AVLNode* node) {
     AVLNode* current = node;
     while (current && current->left) current = current->left;
@@ -773,6 +778,7 @@ static void findStudentByNameFlow(AVLNode* root) {
         int choice = readIntWithPrompt("Select student number: ", 1, list.size);
         target = list.data[choice - 1];
     }
+    
     printStudent(target);
     printf("Update this student's information? (1 = Yes, 2 = No): ");
     int update = readIntWithPrompt("", 1, 2);
@@ -969,3 +975,4 @@ int main() {
     printf("[INFO] Goodbye.\n");
     return 0;
 }
+
